@@ -12,6 +12,9 @@ module.exports.policies = {
 
   '*': 'is-logged-in',
 
+  // The optional, public world-knowledge MCP preview has its own named policy.
+  'mcp/handle': 'is-public-world-mcp',
+
   // Bypass the `is-logged-in` policy for:
   'entrance/*': true,
   'account/logout': true,
