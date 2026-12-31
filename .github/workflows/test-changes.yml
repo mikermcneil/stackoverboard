@@ -14,7 +14,7 @@ jobs:
 
     strategy:
       matrix:
-        node-version: [20.x]
+        node-version: [24.x]
 
     steps:
     - uses: actions/checkout@v2
@@ -27,7 +27,10 @@ jobs:
 
 
     # Download dependencies (including dev deps)
-    - run: npm install
+    - run: npm ci --ignore-scripts
+
+    # Exercise the published MCP hook against isolated synthetic game data.
+    - run: npm run test:mcp-preview
 
     # Run sanity checks
     # - run: npm test

@@ -42,7 +42,7 @@
  * │  • A GET action that changes things (e.g. logging out) should say so with
  * │    `sideEffects: ''`, or it will be treated as read-only.
  * │
- * ├─ Config (sails.config.mcp) ─────────────────────────────────────────────────────
+ * ├─ Config (mcp; legacyMcp with packaged preview) ─────────────────────────────────────────────────────
  * │  path            Base URL path.                    Default: '/mcp'
  * │  allowedOrigins  Extra browser origins to accept.  Default: []
  * └─────────────────────────────────────────────────────────────────────────────────
@@ -53,6 +53,9 @@ module.exports = function defineMcpHook(sails) {
   const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
   const isSafe = (action) => action.sideEffects === 'cacheable';
   let csrfTokenUrl;
+  // Preserve the original mcp configuration when the packaged preview is off.
+  // A separate namespace avoids letting the preview change the legacy routes.
+  const legacyConfig = () => sails.config.mcp.enabled ? sails.config.legacyMcp : sails.config.mcp;
   let actionsByMethodName = {};
 
   // RTTC type (or exemplar) -> JSON Schema.  (Recursive, so it needs a name.)
@@ -92,11 +95,12 @@ module.exports = function defineMcpHook(sails) {
   return {
 
     defaults: {
-      mcp: { path: '/mcp', allowedOrigins: [] }
+      mcp: { path: '/mcp', allowedOrigins: [] },
+      legacyMcp: { path: '/mcp', allowedOrigins: [] }
     },
 
     configure() {
-      const base = sails.config.mcp.path.replace(/\/$/, '');
+      const base = legacyConfig().path.replace(/\/$/, '');
       // Put our routes first, so no catch-all in config/routes.js can shadow them.
       sails.config.routes = Object.assign({
         [base]: { action: 'mcp/serve', csrf: false },
@@ -259,7 +263,7 @@ module.exports = function defineMcpHook(sails) {
         }//∞
 
         actionsByMethodName = built;
-        sails.log.verbose('MCP: Exposing '+Object.keys(built).length+' action(s) ('+Object.values(built).filter(isSafe).length+' read-only) at '+sails.config.mcp.path);
+        sails.log.verbose('MCP: Exposing '+Object.keys(built).length+' action(s) ('+Object.values(built).filter(isSafe).length+' read-only) at '+legacyConfig().path);
       });
 
       this.registerActions(done);
@@ -280,7 +284,7 @@ module.exports = function defineMcpHook(sails) {
         if (origin) {
           let host;
           try { host = new URL(origin).host; } catch (unusedErr) { /* treat as foreign */ }
-          if (host !== req.get('host') && !sails.config.mcp.allowedOrigins.includes(origin)) {
+          if (host !== req.get('host') && !legacyConfig().allowedOrigins.includes(origin)) {
             return res.status(403).json({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Origin not allowed' } });
           }
         }
